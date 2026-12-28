@@ -205,3 +205,8 @@ body.login{background:#f1f1f1;min-height:100vh}
 ul.messagelist li.success,.inline-group .add-row a,.selector-chooseall,.selector-clearall,
 #content img[src*="/admin/img/icon-yes"],#content img[src*="/admin/img/icon-addlink"]{filter:grayscale(1)}
 .stock-header,.stock-header input,#content input,#content select{accent-color:#191919}
+#result_list a.record-link{display:inline-block;border:1px solid #dedede;border-radius:24px;padding:6px 11px;margin:2px;font-size:12px;font-weight:650}
+#result_list a.record-link:hover{background:#f4f4f4}
+#result_list a.record-link.delete{color:#962f28}
+.availability-form{max-width:540px;border-radius:18px;background:white;padding:24px;border:1px solid #e6e6e6}
+.availability-form p{line-height:1.6;margin-bottom:22px}

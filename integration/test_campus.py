@@ -42,6 +42,33 @@ with tempfile.TemporaryDirectory(dir=run.HERE) as tmp, ExitStack() as cleanup:
         ProductImage.objects.create(product=product, image=photo)
     order = Order.objects.create(buyer=buyer, seller=seller, total_amount=129, status='ready_for_pickup')
     c = Client(HTTP_HOST='127.0.0.1')
+    manager = User.objects.create_superuser('admin', 'admin@example.com', 'Shop Admin', password=pw)
+    temp_user = User.objects.create_user('temp', 'temp@example.com', 'Temporary', 'staff', password=pw)
+    temp_product = Product.objects.create(name='Boundary', seller=seller, price=250, stock=1)
+    c.force_login(buyer)
+    html = c.get('/').content
+    budget = html.split(b'id="budget"')[1].split(b'id="spotlight"')[0]
+    assert b'Boundary' not in budget and b'brownies' in budget
+    assert b'Next shop' in html
+    c.force_login(manager)
+    for obj, path, off, on in [
+        (temp_user, '/admin/accounts/user/', 'Deactivate', 'Reactivate'),
+        (temp_product, '/admin/products/product/', 'Unlist', 'Relist'),
+    ]:
+        record = f'{path}{obj.pk}/'
+        assert (record+'availability/').encode() in c.get(path).content
+        assert c.get(record+'availability/').status_code == 200
+        for action, enabled in [(off, False), (on, True)]:
+            assert c.post(record+'availability/', {'action':action}).status_code == 302
+            obj.refresh_from_db()
+            assert obj.is_active == enabled
+        assert c.get(record+'delete/').status_code == 200
+        assert c.post(record+'delete/', {'post':'yes'}).status_code == 302
+        assert not type(obj).objects.filter(pk=obj.pk).exists()
+    assert c.get(f'/admin/accounts/user/{manager.pk}/delete/').status_code == 403
+    assert c.post(f'/admin/accounts/user/{buyer.pk}/delete/', {'post':'yes'}).status_code == 200
+    assert User.objects.filter(pk=buyer.pk).exists()
+    print('Budget boundary, moderation, deletion confirmations and protected user tests passed')
     c.force_login(owner)
     assert b'/sellers/my-products/' in c.get('/').content
     assert order.order_number.encode() not in c.get('/').content
@@ -56,6 +83,10 @@ with tempfile.TemporaryDirectory(dir=run.HERE) as tmp, ExitStack() as cleanup:
     assert c.post('/cart/add/1/').url == '/cart/'
     assert b'Cart, 1 item' in c.get('/').content
     assert c.post('/orders/buy-now/2/').url == '/orders/checkout/2/'
+    check = Client(HTTP_HOST='127.0.0.1')
+    check.force_login(manager)
+    assert check.post('/admin/products/product/2/delete/', {'post':'yes'}).status_code == 200
+    assert Product.objects.filter(pk=2).exists()
     assert c.post('/orders/buy-now/3/').url == '/orders/checkout/3/'
     assert c.post('/orders/checkout/3/', {'delivery_method':'seller_delivery',
                   'phone':'9876543210','address':'Campus'}).url == '/payments/payment/3/'

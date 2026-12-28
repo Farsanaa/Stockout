@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.views.static import serve
-from marketplace.urls import urlpatterns as buyit_urls
+from moderation import register_controls
 from campus import home, save_product
 from accounts.views import user_logout
 from dashboard import admin_home, account_home, LABELS
@@ -64,6 +64,10 @@ class MarketplaceGate:
     def process_view(self, request, view, args, kwargs):
         if request.resolver_match.namespace in ('products','orders','sellers','payments') and not request.user.is_authenticated:
             return redirect('login')
+
+# Configure the integration admin before Django builds its model URL patterns.
+register_controls()
+from marketplace.urls import urlpatterns as buyit_urls
 
 urlpatterns = [
     path('admin/', admin_home),
