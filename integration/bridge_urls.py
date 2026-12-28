@@ -10,9 +10,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.views.static import serve
 from moderation import register_controls
-from campus import home, save_product
+from campus import category_results, home, save_product
+from catalog import product_choices
 from accounts.views import user_logout
 from dashboard import admin_home, account_home, LABELS
+from spotlight import choose_shop
 
 EXPLORE = settings.HERE.parent / 'trial1'
 
@@ -64,6 +66,12 @@ class MarketplaceGate:
     def process_view(self, request, view, args, kwargs):
         if request.resolver_match.namespace in ('products','orders','sellers','payments') and not request.user.is_authenticated:
             return redirect('login')
+        if request.method == 'POST' and request.resolver_match.view_name in ('products:add_product','products:edit_product'):
+            product_choices(request)
+        if request.resolver_match.view_name in ('products:product_list', 'products:search_results'):
+            key = request.GET.get('category', '')
+            if key.isdecimal() and len(key) <= 18:
+                return category_results(request)
 
 # Configure the integration admin before Django builds its model URL patterns.
 register_controls()
@@ -71,6 +79,7 @@ from marketplace.urls import urlpatterns as buyit_urls
 
 urlpatterns = [
     path('admin/', admin_home),
+    path('admin/spotlight/', choose_shop, name='choose_shop'),
     path('accounts/dashboard/', account_home),
     path('accounts/saved/<int:pk>/', save_product, name='save_product'),
     path('', landing),

@@ -5,6 +5,7 @@ from django.core.servers.basehttp import WSGIServer, WSGIRequestHandler, get_int
 from django.test import Client
 with tempfile.TemporaryDirectory(dir=run.HERE) as tmp:
     settings.SESSION_FILE_PATH=tmp
+    settings.RUNTIME=run.HERE / tmp
     settings.DATABASES={'default':{'ENGINE':'django.db.backends.sqlite3','NAME':tmp+'/test.sqlite3'}}
     run.django.setup()
     call_command('migrate',interactive=False,verbosity=0)

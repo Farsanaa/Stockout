@@ -9,10 +9,11 @@ from django.views.decorators.http import require_POST
 from accounts.views import check_current_user_eligibility
 from products.models import CartItem, Category, Product
 from sellers.models import SellerProfile
+from spotlight import pinned_shop
+from catalog import category_tree
 
 
-# BuyIt has flat categories. These shortcuts search existing product and category
-# names without creating categories or changing any seller's listings.
+# Initial catalog and legacy keyword matches for previously untagged items.
 GROUPS = {
     'Bags': ['Tote bags', 'Sling bags', 'Pouches'],
     'Decor': ['Candles', 'Wall art', 'Room decor'],
@@ -68,10 +69,13 @@ def homepage_sections(page):
         'images').order_by(Case(When(pk__in=seen, then=1), default=0), 'price', 'pk')[:5]
     # Pick just one available listing per shop to illustrate its storefront.
     latest = available.filter(seller_id=OuterRef('pk')).order_by('-created_at', '-pk')
+    pin = pinned_shop()
+    priority = Case(When(pk=pin, then=0), default=1)
     shops = SellerProfile.objects.annotate(feature_id=Subquery(latest.values('pk')[:1])).filter(
-        feature_id__isnull=False).order_by('-feature_id').values('feature_id')[:6]
+        feature_id__isnull=False).order_by(priority, '-feature_id').values('feature_id')[:6]
     features = available.filter(pk__in=Subquery(shops)).select_related(
-        'seller', 'seller__user').prefetch_related('images').order_by('-pk')
+        'seller', 'seller__user').prefetch_related('images').order_by(
+            Case(When(seller_id=pin, then=0), default=1), '-pk')
     return {'deals': sorted(deals, key=lambda p: p.price), 'features': list(features)}
 
 
@@ -82,6 +86,28 @@ def named(label):
         condition |= Q(name__icontains=term) | Q(categories__name__icontains=term,
                                                    categories__is_active=True)
     return condition
+
+
+@login_required(login_url='login')
+def category_results(request):
+    """Include products assigned only to a child when filtering by a parent."""
+    tree = category_tree()
+    selected, children = tree.get(int(request.GET['category']), (None, []))
+    if not children:
+        return None
+    query = request.GET.get('q', '').strip()
+    products = Product.objects.filter(is_active=True).exclude(status='inactive')
+    if query:
+        products = products.filter(Q(name__icontains=query) | Q(description__icontains=query)
+                                   | Q(categories__name__icontains=query))
+    sort = 'price' if request.GET.get('sort') == 'price_low' else '-created_at'
+    products = products.filter(categories__in=[selected, *children]).select_related(
+        'seller', 'seller__user').prefetch_related('images', 'categories').distinct().order_by(sort, '-pk')
+    page = Paginator(products, 12).get_page(request.GET.get('page'))
+    return render(request, 'products/product_list.html', {
+        'products': page, 'page_obj': page, 'is_paginated': page.has_other_pages(),
+        'categories': Category.objects.filter(is_active=True), 'selected_category': selected, 'query': query,
+    })
 
 
 @login_required(login_url='login')
@@ -106,11 +132,9 @@ def home(request):
     user = request.user
     saved = request.session.get('campus_saved', [])
     catalog = listings()
-    menus = {'All': [], **GROUPS}
-    categories = Category.objects.filter(is_active=True).order_by('name')
-    for category in categories:
-        if category.name.casefold() not in {name.casefold() for name in (*menus, 'Saved')}:
-            menus[category.name] = []
+    menus = {'All': []}
+    for category, children in category_tree().values():
+        menus[category.name] = [child.name for child in children]
     menus['Saved'] = []
     current = request.GET.get('group', 'All')
     if current not in menus:
@@ -120,14 +144,13 @@ def home(request):
         sub = ''
     if current == 'Saved':
         catalog = catalog.filter(pk__in=saved)
-    elif current in GROUPS:
-        condition = named(sub or current)
-        if not sub:
-            for child in menus[current]:
-                condition |= named(child)
-        catalog = catalog.filter(condition)
     elif current != 'All':
-        catalog = catalog.filter(categories__name=current, categories__is_active=True)
+        labels = [sub] if sub else [current, *menus[current]]
+        condition = Q(categories__name__in=labels, categories__is_active=True)
+        for label in labels:
+            if label in GROUPS or any(label in items for items in GROUPS.values()):
+                condition |= named(label)
+        catalog = catalog.filter(condition)
     products = catalog.distinct().select_related('seller').prefetch_related('images').order_by('-created_at', '-pk')
     page = Paginator(products, 12).get_page(request.GET.get('page'))
     pickup = user.orders.filter(Q(status='ready_for_pickup') |

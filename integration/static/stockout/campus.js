@@ -168,7 +168,9 @@ async function search(page = '1') {
     if (request.signal.aborted) return
     const content = doc.querySelector('[data-results]')
     if (!content) throw new Error()
-    category.replaceChildren(...doc.querySelector('.filters select[name=category]').children)
+    const options = doc.querySelector('.filters select[name=category]')
+    category.replaceChildren(...Array.from(options.children, option => option.cloneNode(true)))
+    category.value = options.value
     results.replaceChildren(content)
   } catch (error) {
     if (!request.signal.aborted) results.textContent = 'Search is unavailable. Please try again.'

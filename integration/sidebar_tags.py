@@ -1,8 +1,31 @@
 from django import template
 from django.contrib import admin
 from dashboard import SECTIONS, LABELS
+from catalog import category_tree
 
 register = template.Library()
+
+
+@register.simple_tag
+def catalog_groups():
+    return list(category_tree().values())
+
+
+@register.inclusion_tag('campus/category_picker.html')
+def category_picker(field):
+    tree = category_tree()
+    selected = {str(value) for value in (field.value() or [])}
+    pairs = []
+    options = {}
+    for key, (category, children) in tree.items():
+        options[key] = [[child.pk, child.name] for child in children]
+        chosen = [c.pk for c in children if str(c.pk) in selected]
+        if chosen:
+            pairs.extend((key, child) for child in chosen)
+        elif str(key) in selected:
+            pairs.append((key, None))
+    return {'groups': list(tree.values()), 'pairs': pairs or [(None,None)],
+            'options': options, 'errors': field.errors}
 
 
 @register.filter

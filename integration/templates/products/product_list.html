@@ -1,11 +1,16 @@
 {% extends "campus/base.html" %}
+{% load stock_nav %}
 {% block title %}Search{% endblock %}
 {% block content %}
 <div class="heading"><h1>Search campus</h1><a href="{% url 'products:categories' %}">Categories <svg><use href="#arrow"/></svg></a></div>
 <form class="filters" role="search" action="{% url 'products:search_results' %}">
   <input type="search" name="q" id="query" placeholder="Search products and services" value="{{ query }}" aria-label="Search products" autofocus>
   <select name="category" aria-label="Category"><option value="">All categories</option>
-    {% for category in categories %}<option value="{{ category.pk }}" {% if selected_category.pk == category.pk %}selected{% endif %}>{{ category.name }}</option>{% endfor %}
+    {% catalog_groups as groups %}
+    {% for root,children in groups %}
+      <option value="{{ root.pk }}" {% if selected_category.pk == root.pk %}selected{% endif %}>{{ root.name }}</option>
+      {% for child in children %}<option value="{{ child.pk }}" {% if selected_category.pk == child.pk %}selected{% endif %}>　↳ {{ child.name }}</option>{% endfor %}
+    {% endfor %}
   </select>
   <select name="sort" aria-label="Sort"><option value="newest">Newest first</option><option value="price_low" {% if request.GET.sort == 'price_low' %}selected{% endif %}>Lowest price</option></select>
   <button class="btn">Search <svg><use href="#search"/></svg></button>

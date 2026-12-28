@@ -70,7 +70,8 @@ for(const link of [...links,...sections,...other]){
  const response=await view.goto('http://127.0.0.1:8197'+link)
  const name=link.slice(7,-1)
  if(name==='accounts/user')assert.equal(await view.locator('#admin-sidebar .section-toggle[aria-current]').getAttribute('aria-label'),'Accounts')
- if(!response.ok()||!await view.locator('link[href*="stockout/admin.css"]').count()){errors.push(link);continue}
+ const style=link.startsWith('/accounts/')?'campus.css':'admin.css'
+ if(!response.ok()||!await view.locator('link[href*="stockout/'+style+'"]').count()){errors.push(link);continue}
  for(const width of [1280,390]){
   await view.setViewportSize({width,height:900})
   await view.evaluate(()=>document.fonts.ready)
@@ -81,7 +82,8 @@ for(const link of [...links,...sections,...other]){
 }
 console.log('Checked',links.length+sections.length+other.length,'pages. Issues:',JSON.stringify(errors))
 assert.deepEqual(errors,[])
-await view.goto('http://127.0.0.1:8197/admin/products/category/add/')
+await view.goto('http://127.0.0.1:8197/admin/products/category/')
+await view.click('[data-toggle=new-main][aria-expanded]')
 await view.fill('#id_name','Sample category')
 await view.click('[name=_save]')
 await view.locator('#result_list').getByText('Sample category',{exact:true}).click()
@@ -91,7 +93,7 @@ await view.locator('#result_list').getByText('Renamed category',{exact:true}).cl
 await view.click('a.deletelink')
 await view.click('input[type=submit]')
 await view.waitForURL('**/admin/products/category/')
-assert.equal(await view.locator('#result_list tbody tr').count(),0)
+assert.equal(await view.locator('#result_list section').count(),0)
 console.log('Category create, update and delete passed')
 await view.close()
 for (const width of [1366,1024,320,390]){

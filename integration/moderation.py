@@ -10,7 +10,29 @@ from django.utils.html import format_html_join
 from accounts.admin import CustomUserAdmin
 from accounts.models import User
 from products.admin import ProductAdmin
-from products.models import Product
+from products.models import Category, Product
+from catalog import CampusCategoryAdmin
+
+LOW_STOCK = 5
+
+
+def stock_alerts(queryset):
+    return queryset.filter(is_active=True, stock__lte=LOW_STOCK).exclude(status='inactive')
+
+
+class InventoryFilter(admin.SimpleListFilter):
+    title = 'Inventory'
+    parameter_name = 'inventory'
+
+    def lookups(self, request, model_admin):
+        return [('alerts', f'{LOW_STOCK} or fewer'), ('empty', 'Out of stock')]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'alerts':
+            return stock_alerts(queryset)
+        if self.value() == 'empty':
+            return stock_alerts(queryset).filter(stock=0)
+        return queryset
 
 
 class RecordControls:
@@ -93,12 +115,14 @@ class CampusUserAdmin(RecordControls, CustomUserAdmin):
 
 
 class CampusProductAdmin(RecordControls, ProductAdmin):
+    list_filter = (InventoryFilter, *ProductAdmin.list_filter)
     off, on = 'Unlist', 'Relist'
     disable_note = 'Hide this listing from the marketplace. Existing orders and product data will be kept.'
     enable_note = 'Restore the listing subject to its existing stock and availability status.'
 
 
 def register_controls():
-    for model, model_admin in [(User, CampusUserAdmin), (Product, CampusProductAdmin)]:
+    for model, model_admin in [(User, CampusUserAdmin), (Product, CampusProductAdmin),
+                               (Category, CampusCategoryAdmin)]:
         admin.site.unregister(model)
         admin.site.register(model, model_admin)
