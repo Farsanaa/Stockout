@@ -1,0 +1,50 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Orders - BuyIt</title>
+</head>
+<body>
+
+    <h1>My Orders</h1>
+
+    {% for order in orders %}
+
+        <section>
+            <h2>Order {{ order.order_number }}</h2>
+
+            <p>Order ID: {{ order.pk }}</p>
+
+            <p>Seller Name: {{ order.seller.shop_name }}</p>
+
+            <p>Order Date: {{ order.created_at|date:"d M Y, h:i A" }}</p>
+
+            <p>Total Amount: ₹{{ order.total_amount }}</p>
+
+            {% with payment=order.ordered_payments.0 %}
+                {% if payment %}
+                    <p>Payment Status: {{ payment.get_status_display }}</p>
+                {% else %}
+                    <p>Payment Status: Pending</p>
+                {% endif %}
+            {% endwith %}
+
+            <p>Order Status: {{ order.get_status_display }}</p>
+
+            <a href="{% url 'orders:order_detail' order.pk %}">
+                View Order Details
+            </a>
+        </section>
+
+        <hr>
+
+    {% empty %}
+
+        <p>You haven't placed any orders yet.</p>
+
+    {% endfor %}
+
+    <a href="{% url 'products:home' %}">Continue Shopping</a>
+
+</body>
+</html>

@@ -1,0 +1,22 @@
+{% extends "campus/base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="heading"><h1>Search campus</h1><a href="{% url 'products:categories' %}">Categories <svg><use href="#arrow"/></svg></a></div>
+<form class="filters" role="search" action="{% url 'products:search_results' %}">
+  <input type="search" name="q" id="query" placeholder="Search products and services" value="{{ query }}" aria-label="Search products" autofocus>
+  <select name="category" aria-label="Category"><option value="">All categories</option>
+    {% for category in categories %}<option value="{{ category.pk }}" {% if selected_category.pk == category.pk %}selected{% endif %}>{{ category.name }}</option>{% endfor %}
+  </select>
+  <select name="sort" aria-label="Sort"><option value="newest">Newest first</option><option value="price_low" {% if request.GET.sort == 'price_low' %}selected{% endif %}>Lowest price</option></select>
+  <button class="btn">Search <svg><use href="#search"/></svg></button>
+</form>
+<div data-results>
+<p class="muted">{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}{% if query %} for “{{ query }}”{% endif %}</p>
+{% include "campus/cards.html" with items=products %}
+{% if is_paginated %}<div class="pages">
+  {% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&amp;category={{ selected_category.pk }}&amp;sort={{ request.GET.sort|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+  {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+  {% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&amp;category={{ selected_category.pk }}&amp;sort={{ request.GET.sort|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+</div>{% endif %}
+</div>
+{% endblock %}

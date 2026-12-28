@@ -1,0 +1,86 @@
+{% extends "products/base.html" %}
+{% block title %}{% if query %}{{ query }} · Search{% else %}Search{% endif %} | buyit.{% endblock %}
+
+{% block content %}
+<section class="search-head">
+  <span class="eyebrow">Search</span>
+  <h1>Find something on campus</h1>
+  <form class="search-bar" method="get" action="{% url 'products:search_results' %}" role="search">
+    {% if selected_category %}
+      <input type="hidden" name="category" value="{{ selected_category.id }}">
+    {% endif %}
+    {% if request.GET.sort %}
+      <input type="hidden" name="sort" value="{{ request.GET.sort }}">
+    {% endif %}
+    <svg class="search-bar-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    <input
+      type="search"
+      name="q"
+      value="{{ query }}"
+      placeholder="Search products, categories, or sellers"
+      aria-label="Search products, categories, or sellers"
+      autocomplete="off"
+      autofocus
+    >
+    {% if query %}
+      <a class="search-clear" href="{% url 'products:search_results' %}{% if selected_category %}?category={{ selected_category.id }}{% endif %}" aria-label="Clear search">Clear</a>
+    {% endif %}
+    <button type="submit" class="btn">Search</button>
+  </form>
+</section>
+
+<nav aria-label="Filter by category" class="filters search-filters">
+  <a
+    class="chip {% if not selected_category %}active{% endif %}"
+    href="{% url 'products:search_results' %}{% if query %}?q={{ query|urlencode }}{% endif %}{% if request.GET.sort %}{% if query %}&amp;{% else %}?{% endif %}sort={{ request.GET.sort|urlencode }}{% endif %}"
+    {% if not selected_category %}aria-current="true"{% endif %}
+  >All</a>
+  {% for category in categories %}
+    <a
+      class="chip {% if selected_category.id == category.id %}active{% endif %}"
+      href="{% url 'products:search_results' %}?category={{ category.id }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% if request.GET.sort %}&amp;sort={{ request.GET.sort|urlencode }}{% endif %}"
+      {% if selected_category.id == category.id %}aria-current="true"{% endif %}
+    >{{ category.name }}</a>
+  {% endfor %}
+</nav>
+
+<section aria-live="polite">
+  <div class="search-meta">
+    <div>
+      <strong id="selection">
+        {% if query %}Results for “{{ query }}”{% elif selected_category %}{{ selected_category.name }}{% else %}Popular listings{% endif %}
+      </strong>
+      <span class="muted">{{ products|length }} item{{ products|length|pluralize }}</span>
+    </div>
+    <form method="get" action="{% url 'products:search_results' %}" class="search-sort">
+      {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+      {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category.id }}">{% endif %}
+      <select name="sort" onchange="this.form.submit()" aria-label="Sort results">
+        <option value="">Recommended</option>
+        <option value="newest" {% if request.GET.sort == "newest" %}selected{% endif %}>Newest</option>
+        <option value="price_low" {% if request.GET.sort == "price_low" %}selected{% endif %}>Price: low to high</option>
+      </select>
+    </form>
+  </div>
+
+  <div class="grid search-grid">
+    {% for item in products %}
+      <article data-category="{{ item.categories.first.name }}" data-id="{{ item.pk }}">
+        <a href="{% url 'products:product_detail' item.pk %}">
+          <img src="{{ item.images.first.image.url }}" alt="" {% if forloop.counter > 5 %}loading="lazy"{% endif %}>
+          <h3 class="product-title" title="{{ item.name }}">{{ item.name }}</h3>
+          <strong>₹{{ item.price }}</strong>
+        </a>
+        <button class="circle heart" data-id="{{ item.pk }}" aria-label="Save {{ item.name }}"><svg><use href="#heart"/></svg></button>
+        <button class="circle add" data-add="{{ item.pk }}" aria-label="Add {{ item.name }} to cart"><svg><use href="#plus"/></svg></button>
+      </article>
+    {% empty %}
+      <div class="search-empty">
+        <h2>No matching listings</h2>
+        <p class="muted">Try a different keyword or browse another category.</p>
+        <a class="btn" href="{% url 'products:search_results' %}">Reset search</a>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

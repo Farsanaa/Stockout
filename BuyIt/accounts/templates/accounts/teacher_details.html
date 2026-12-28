@@ -1,0 +1,74 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuyIt - Teacher Details</title>
+</head>
+<body>
+
+    <h1>BuyIt</h1>
+
+    <h2>Teacher Details</h2>
+
+    <p>Please enter your teacher information.</p>
+
+    {% if error %}
+        <p>{{ error }}</p>
+    {% endif %}
+
+    <form method="POST" action="{% url 'teacher_details' %}">
+
+        {% csrf_token %}
+
+        <div>
+            <label for="user_id">College ID:</label>
+
+            <input
+                type="text"
+                id="user_id"
+                name="user_id"
+                placeholder="Enter your college ID"
+                value="{{ request.POST.user_id|default:'' }}"
+                required
+            >
+        </div>
+
+        <br>
+
+        <div>
+            <label for="date_of_birth">Date of Birth:</label>
+
+            <input
+                type="date"
+                id="date_of_birth"
+                name="date_of_birth"
+                value="{{ request.POST.date_of_birth|default:'' }}"
+                required
+            >
+        </div>
+
+        <br>
+
+        <div>
+            <label for="department">Department:</label>
+
+            <input
+                type="text"
+                id="department"
+                name="department"
+                placeholder="Enter your department"
+                value="{{ request.POST.department|default:'' }}"
+                required
+            >
+        </div>
+
+        <br>
+
+        <button type="submit">Next</button>
+
+    </form>
+
+</body>
+</html>
